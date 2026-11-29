@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { GeoPoint } from '../domain/types';
+import { addressVariants } from '../domain/address';
 
 /**
  * Recherche de lieu via Nominatim (OpenStreetMap), conforme à sa politique d'usage :
@@ -8,6 +9,8 @@ import type { GeoPoint } from '../domain/types';
  */
 export interface Place {
   label: string;
+  /** Résultat obtenu avec une adresse simplifiée : position approchée. */
+  approx?: string;
   name: string;
   point: GeoPoint;
   timeZone?: string;
@@ -38,21 +41,23 @@ const cache = new Map<string, Place[]>();
 let last = 0;
 
 /** bias : zone à privilégier (lieux déjà placés du voyage), sans exclure le reste. */
-export async function searchPlace(query: string, signal?: AbortSignal, bias?: { west: number; south: number; east: number; north: number }): Promise<Place[]> {
-  const q = query.trim().slice(0, 120);
-  if (q.length < 2) return [];
-  const ck = `${q.toLowerCase()}|${bias ? [bias.west, bias.south, bias.east, bias.north].map((n) => n.toFixed(1)).join(',') : ''}`;
+async function nominatim(params: Record<string, string>, signal?: AbortSignal, bias?: Bias): Promise<Place[]> {
+  const ck = JSON.stringify([params, bias && [bias.west, bias.south, bias.east, bias.north].map((n) => n.toFixed(1))]).toLowerCase();
   const hit = cache.get(ck);
   if (hit) return hit;
   const wait = last + 1100 - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   last = Date.now();
-  const vb = bias ? `&viewbox=${[bias.west, bias.north, bias.east, bias.south].map((n) => n.toFixed(3)).join(',')}&bounded=0` : '';
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=fr${vb}&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, { signal: signal ?? null, credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin' });
+  const q = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', limit: '5', 'accept-language': 'fr', ...params });
+  if (bias) {
+    q.set('viewbox', [bias.west, bias.north, bias.east, bias.south].map((n) => n.toFixed(3)).join(','));
+    q.set('bounded', '0');
+  }
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?${q.toString()}`, { signal: signal ?? null, credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin' });
   if (!res.ok) throw new Error(`Recherche indisponible (${res.status})`);
   const parsed = result.safeParse(await res.json());
   if (!parsed.success) throw new Error('Réponse inattendue du service de recherche');
+  const fallback = params.q ?? params.street ?? '';
   const places = parsed.data
     .map((r): Place | null => {
       const lat = Number(r.lat);
@@ -61,7 +66,7 @@ export async function searchPlace(query: string, signal?: AbortSignal, bias?: { 
       const tz = TZ[r.address?.country_code ?? ''];
       return {
         label: r.display_name.slice(0, 160),
-        name: (r.name || r.display_name.split(',')[0] || q).slice(0, 80),
+        name: (r.name || r.display_name.split(',')[0] || fallback).slice(0, 80),
         point: { lat, lon },
         ...(tz ? { timeZone: tz } : {}),
       };
@@ -69,4 +74,20 @@ export async function searchPlace(query: string, signal?: AbortSignal, bias?: { 
     .filter((p): p is Place => !!p);
   cache.set(ck, places);
   return places;
+}
+
+type Bias = { west: number; south: number; east: number; north: number };
+
+/**
+ * Recherche d'un lieu ou d'une adresse : essaie jusqu'à 3 variantes (texte, adresse structurée,
+ * adresse simplifiée, puis ville), une par seconde au plus, et s'arrête au premier résultat.
+ * Les résultats des variantes larges sont marqués « approchés ».
+ */
+export async function searchPlace(query: string, signal?: AbortSignal, bias?: Bias): Promise<Place[]> {
+  const variants = addressVariants(query).slice(0, 3);
+  for (const v of variants) {
+    const found = await nominatim(v.params, signal, bias);
+    if (found.length) return v.approx ? found.map((p) => ({ ...p, approx: v.label })) : found;
+  }
+  return [];
 }
