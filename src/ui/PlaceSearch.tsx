@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GeoPoint } from '../domain/types';
 import { btn } from './Dialog';
 import { searchPlace, type Place } from './geocode';
@@ -25,6 +25,14 @@ export function PlaceSearch({
     setPlaces(list);
     onPending?.(!!list?.length);
   };
+  // Le texte change : les propositions précédentes ne valent plus (corrige le blocage après une 1re saisie erronée).
+  const pendingRef = useRef(onPending);
+  pendingRef.current = onPending;
+  useEffect(() => {
+    setPlaces(null);
+    setError('');
+    pendingRef.current?.(false);
+  }, [query]);
   const pick = (p: Place) => {
     show(null);
     onPick(p);
@@ -34,7 +42,7 @@ export function PlaceSearch({
     setError('');
     try {
       const found = await searchPlace(query);
-      if (found.length === 1 && found[0]) pick(found[0]);
+      if (found.length === 1 && found[0] && !found[0].approx) pick(found[0]);
       else show(found);
     } catch (err) {
       setError(`${err instanceof Error ? err.message : 'Recherche impossible'}. Saisissez le nom à la main.`);
@@ -59,10 +67,13 @@ export function PlaceSearch({
       {places && (
         <div role="region" aria-label="Lieux trouvés" aria-live="polite">
           {places.length === 0 ? (
-            <p>Aucun lieu trouvé : gardez votre saisie.</p>
+            <p>Aucun lieu trouvé. Essayez « rue, ville, pays » ou le nom du quartier ; sinon gardez votre saisie.</p>
           ) : (
             <>
               <p className="font-medium">Choisissez le lieu correspondant :</p>
+              {places[0]?.approx && (
+                <p className="text-amber-800 dark:text-amber-300">Adresse exacte introuvable : position approchée d’après « {places[0].approx} ».</p>
+              )}
               <ul className="mt-1 flex flex-col gap-1 rounded-xl border-2 border-blue-600 p-1">
                 {places.map((p) => (
                   <li key={`${p.point.lat},${p.point.lon}`}>

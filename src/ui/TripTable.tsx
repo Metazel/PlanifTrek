@@ -268,7 +268,7 @@ function QuickStop({ trip, update }: { trip: Trip; update: (fn: (t: Trip) => Tri
           const s = t.stops[id];
           return s ? updateStop(t, id, { ...s, point: best.point, timeZone: best.timeZone ?? s.timeZone }) : t;
         });
-        setNote(`📍 « ${n} » placé : ${best.label}. Si ce n’est pas le bon lieu, corrigez-le dans « Détail ».`);
+        setNote(`📍 « ${n} » placé${best.approx ? " (position approchée)" : ""} : ${best.label}. Si ce n’est pas le bon lieu, corrigez-le dans « Détail ».`);
       } else setNote(`« ${n} » ajouté, mais lieu introuvable sur la carte : à placer dans « Détail ».`);
     } catch {
       setNote(`« ${n} » ajouté. Recherche indisponible : placez-le plus tard dans « Détail ».`);
