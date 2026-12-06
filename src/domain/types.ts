@@ -73,6 +73,16 @@ export interface TripEvent {
   date?: ISODate;
   /** Heure indicative, facultative. */
   time?: LocalTime;
+  /** Dernier jour d'un événement sur plusieurs jours (ex. Shabbat vendredi → samedi). */
+  endDate?: ISODate;
+  /** Hébergement : heures d'arrivée et de départ annoncées par l'hôte. */
+  checkInTime?: LocalTime;
+  checkOutTime?: LocalTime;
+  /** Adresse en clair (reste sur l'appareil ; recherchée sur la carte seulement à la demande). */
+  address?: string;
+  /** Lien de la réservation (https). */
+  link?: string;
+  notes?: string;
   /** Hébergement : nuit d'arrivée (incluse). */
   checkIn?: ISODate;
   /** Hébergement : jour de départ (exclu des nuits). */
@@ -116,6 +126,9 @@ export interface Transport {
   price?: Money;
   paymentStatus?: PaymentStatus;
   important?: boolean;
+  link?: string;
+  /** Notes libres (ex. numéros de billet des voyageurs). */
+  notes?: string;
   /** Heure de départ conseillée : minutes d'enregistrement, de battement (rendre la voiture…), de route (vide = estimée). */
   checkInMin?: number;
   bufferMin?: number;
@@ -145,4 +158,7 @@ export interface Rental {
   price?: Money;
   paymentStatus?: PaymentStatus;
   important?: boolean;
+  phone?: string;
+  link?: string;
+  notes?: string;
 }

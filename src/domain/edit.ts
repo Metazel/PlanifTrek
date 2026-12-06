@@ -138,10 +138,30 @@ export function validateEvent(trip: Trip, input: EventInput): EventError[] {
   return errors;
 }
 
+/** Lien externe accepté : https uniquement, sans espace ni caractère d'injection HTML. */
+export const isSafeLink = (u: string) => u.length <= 500 && /^https:\/\/[^\s<>"]+$/.test(u);
+
+/** Normalise les champs libres d'un événement (adresse, lien, notes) avant enregistrement. */
+export function cleanExtras<T extends { address?: string; link?: string; notes?: string }>(e: T): T {
+  const out = { ...e };
+  if (out.address !== undefined) {
+    const a = cleanText(out.address, 300);
+    if (a) out.address = a;
+    else delete out.address;
+  }
+  if (out.link !== undefined && !isSafeLink(out.link)) delete out.link;
+  if (out.notes !== undefined) {
+    const n = out.notes.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 1000);
+    if (n) out.notes = n;
+    else delete out.notes;
+  }
+  return out;
+}
+
 export function addEvent(trip: Trip, id: Id, input: EventInput): Trip {
   if (validateEvent(trip, input).length) throw new RangeError('Événement invalide');
   if (trip.events.length >= LIMITS.events) throw new RangeError('Trop d’événements');
-  const event: TripEvent = { ...input, id, title: cleanText(input.title, LIMITS.title) };
+  const event: TripEvent = cleanExtras({ ...input, id, title: cleanText(input.title, LIMITS.title) });
   if (event.bookingRef !== undefined) event.bookingRef = cleanText(event.bookingRef, LIMITS.bookingRef);
   return { ...trip, events: [...trip.events, event] };
 }
@@ -175,6 +195,6 @@ export function defaultDates(trip: Trip, today: ISODate): { arrival: ISODate; de
 export function updateEvent(trip: Trip, id: Id, input: EventInput): Trip {
   if (!trip.events.some((e) => e.id === id)) throw new RangeError('Événement inconnu');
   if (validateEvent(trip, input).length) throw new RangeError('Événement invalide');
-  const event: TripEvent = { ...input, id, title: cleanText(input.title, LIMITS.title) };
+  const event: TripEvent = cleanExtras({ ...input, id, title: cleanText(input.title, LIMITS.title) });
   return { ...trip, events: trip.events.map((e) => (e.id === id ? event : e)) };
 }
