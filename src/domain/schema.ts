@@ -11,6 +11,10 @@ const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const isoDate = z.string().refine(isISODate, 'date invalide');
 const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 const localTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+/** Lien https uniquement (pas de javascript:, data:, etc.). */
+const link = z.string().max(500).regex(/^https:\/\/[^\s<>"]+$/);
+const notes = z.string().max(1000);
+const phone = z.string().regex(/^\+?[0-9 ().-]{4,24}$/);
 const timeZone = z.string().max(64).refine(isValidTimeZone, 'fuseau invalide');
 const text = (max: number) => z.string().max(max);
 const currency = z.string().regex(/^[A-Z]{3}$/);
@@ -45,7 +49,13 @@ const eventSchema = z.strictObject({
   bookingRef: text(40).optional(),
   point: point.optional(),
   important: z.boolean().optional(),
-  contact: z.strictObject({ name: text(80), phone: z.string().regex(/^\+?[0-9 ().-]{4,24}$/).optional() }).optional(),
+  contact: z.strictObject({ name: text(80), phone: phone.optional() }).optional(),
+  endDate: isoDate.optional(),
+  checkInTime: localTime.optional(),
+  checkOutTime: localTime.optional(),
+  address: text(300).optional(),
+  link: link.optional(),
+  notes: notes.optional(),
 });
 
 const endpoint = z.strictObject({ place: text(120), at: localDateTime, timeZone, point: point.optional() });
@@ -62,6 +72,8 @@ const transportSchema = z.strictObject({
   price: moneySchema.optional(),
   paymentStatus: paymentStatus.optional(),
   important: z.boolean().optional(),
+  link: link.optional(),
+  notes: notes.optional(),
   checkInMin: z.number().int().min(0).max(720).optional(),
   bufferMin: z.number().int().min(0).max(720).optional(),
   travelMin: z.number().int().min(0).max(2880).optional(),
@@ -87,6 +99,9 @@ export const tripSchema = z
           price: moneySchema.optional(),
           paymentStatus: paymentStatus.optional(),
           important: z.boolean().optional(),
+          phone: phone.optional(),
+          link: link.optional(),
+          notes: notes.optional(),
         }),
       )
       .max(20)

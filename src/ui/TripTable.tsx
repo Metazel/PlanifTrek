@@ -12,6 +12,7 @@ import { newId, useStore } from '../state/store';
 import { btn, field } from './Dialog';
 import { deviceTimeZone, fmtDate, todayISO } from './format';
 import { searchPlace } from './geocode';
+import { SmartBar } from './SmartBar';
 
 const weekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', timeZone: 'UTC' });
 const dayNum = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -48,6 +49,7 @@ export function TripTable({ trip, onOpenDetail }: { trip: Trip; onOpenDetail: ()
 
   return (
     <div className="flex flex-col gap-4">
+      <SmartBar trip={trip} />
       {summary && <Summary s={summary} onOpenDetail={onOpenDetail} />}
 
       {days.length > 0 && (

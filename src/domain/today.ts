@@ -48,7 +48,7 @@ export function dayPlan(trip: Trip, date: ISODate): DayPlan {
   const lodging = trip.events.find((e) => e.kind === 'hebergement' && e.checkIn && e.checkOut && e.checkIn <= date && date < e.checkOut);
   const timed: DayItem[] = [];
   const sub: DayItem[] = trip.events
-    .filter((e) => e.kind !== 'hebergement' && e.date === date && stops.some((s) => s.id === e.stopId))
+    .filter((e) => e.kind !== 'hebergement' && !!e.date && (e.date === date || (!!e.endDate && e.date < date && date <= e.endDate)) && stops.some((s) => s.id === e.stopId))
     .map((e) => ({
       key: e.id,
       kind: 'evenement' as const,
